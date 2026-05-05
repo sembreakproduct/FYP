@@ -1,0 +1,1095 @@
+{
+  "name": "Video_Gen_1.0",
+  "nodes": [
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "087708dd-9922-4ea7-b76e-5440b0a44461",
+      "name": "Wait1",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        2544,
+        304
+      ],
+      "webhookId": "7642fdaa-afd8-4d14-a554-048796d8019b",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.status }}",
+              "value2": "COMPLETED"
+            }
+          ]
+        }
+      },
+      "id": "5ddac24e-f91a-4d19-95f5-9a5603fed175",
+      "name": "If Success1",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2944,
+        304
+      ],
+      "typeVersion": 1,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.status }}",
+              "value2": "FAILED"
+            },
+            {
+              "value1": "={{ $json.data.status }}",
+              "value2": "CANCELLED"
+            }
+          ]
+        }
+      },
+      "id": "05d738a1-91a8-416c-935f-57897cd87cbe",
+      "name": "If Error1",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2976,
+        544
+      ],
+      "typeVersion": 1,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "url": "=https://api.jsoncut.com/api/v1/files/{{ $json.data.outputFileId }}/download",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/octet-stream"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "0bac8b19-eeb5-4202-8dc9-3b957ba20b6a",
+      "name": "Download Image1",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3136,
+        288
+      ],
+      "typeVersion": 4.1,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "errorMessage": "Failed to generate image"
+      },
+      "id": "0030b835-c9cc-40d9-970a-47eb762abc8e",
+      "name": "Error Stop1",
+      "type": "n8n-nodes-base.stopAndError",
+      "position": [
+        3168,
+        544
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "upload_results",
+        "options": {}
+      },
+      "id": "707230c6-76d3-48ce-a382-159ff712f598",
+      "name": "Aggregate1",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        2048,
+        336
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Upload Files to JsonCut API",
+        "height": 896,
+        "width": 432
+      },
+      "id": "e507cbdd-352d-4c52-a50d-6debcf3698fe",
+      "name": "Sticky Note7",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        800,
+        0
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Create Job with Jsoncut API and wait for the result\nAlternatively, the JsonCut Community node can also be used (https://github.com/jsoncut/n8n-nodes-jsoncut).",
+        "height": 576,
+        "width": 1104,
+        "color": 4
+      },
+      "id": "c038015e-0ba3-4de6-9c39-4c93178553de",
+      "name": "Sticky Note9",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1328,
+        80
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.jsoncut.com/api/v1/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={\n  \"type\": \"video\",\n  \"config\": {\n    \"width\": 1920,\n    \"height\": 1080,\n    \"fps\": 25,\n    \"format\": \"mp4\",\n    \"audioTracks\": [\n      {\n        \"path\": \"{{ $json.upload_results[1].storageUrl }}\",\n        \"mixVolume\": 0.95,\n        \"start\": 1,\n        \"cutFrom\": 0,\n        \"cutTo\": {{ $('calculate audio duration').item.json.duration_seconds }}\n      }\n    ],\n    \"defaults\": {\n      \"duration\": {{ ($('calculate audio duration').item.json.duration_seconds + 2) / 6 }}\n    },\n    \"clips\": [\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[0] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      },\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[1] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      },\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[2] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      },\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[3] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      },\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[4] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      },\n      {\n        \"layers\": [\n          {\n            \"type\": \"fill-color\",\n            \"color\": \"#000000\"\n          },\n          {\n            \"type\": \"image\",\n            \"path\": \"{{ $json.upload_results[0].data.storageUrl[5] }}\",\n            \"resizeMode\": \"contain\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "fc01d668-9fe2-4b72-a93d-d11708ed564b",
+      "name": "Create JsonCut Job1",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2304,
+        320
+      ],
+      "typeVersion": 4.1,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "=https://api.jsoncut.com/api/v1/jobs/{{ $('Create JsonCut Job1').item.json.data.jobId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0d40349e-4ad6-4734-b049-0db585b25c43",
+      "name": "Check JsonCut job Status1",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2768,
+        304
+      ],
+      "typeVersion": 4.1,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "content": "### Download external ressources",
+        "height": 208,
+        "width": 272,
+        "color": 3
+      },
+      "id": "a639e7c2-a79c-4f1b-b00c-ade1e5699018",
+      "name": "Sticky Note10",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        688
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Generate Script and Background Image Prompts",
+        "height": 432,
+        "width": 752,
+        "color": 3
+      },
+      "id": "c43aebd3-a31a-443e-8d1a-aa8744f0cd7c",
+      "name": "Sticky Note11",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "https://img.icons8.com/?size=100&id=532&format=png&color=000000",
+        "options": {}
+      },
+      "id": "8defd905-74cb-4f55-b265-173f879d1f9f",
+      "name": "Download Watermark1",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        48,
+        736
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "content": "### download Random Background music",
+        "height": 224,
+        "width": 480,
+        "color": 3
+      },
+      "id": "8af850f4-faa7-4b51-a651-468b53437717",
+      "name": "Sticky Note12",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        448
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.results[Math.floor(Math.random() * $json.results.length)].url }}",
+        "options": {}
+      },
+      "id": "e1dcd2a0-eb60-4de8-81b8-e1d73bc3e997",
+      "name": "Download MP",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        288,
+        496
+      ],
+      "typeVersion": 4.2,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "message.content.image_prompts",
+        "options": {}
+      },
+      "id": "159c25ec-be22-4de0-bc24-ebd3fef35a1b",
+      "name": "Split Image Prompts1",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [
+        384,
+        80
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "storageUrl",
+              "renameField": true,
+              "outputFieldName": "data.storageUrl"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5e966e83-488f-428b-8958-fdf6405c1aee",
+      "name": "Background Image Urls1",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        1072,
+        96
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "b48e01c5-5792-4f39-934d-1936ca85434d",
+      "name": "Merge all uploads1",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        1728,
+        304
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "content": "## Exmpe Form Input\n\n1. General Video Theme:\nOvercoming struggles / personal growth\n\n2. Video Setting:\nIntrospective, deep thinking, sunrise or twilight moments, emotional reflection\n\n3. Background Image Style: \nWatercolor painting with muted colors, low light",
+        "height": 416,
+        "width": 560,
+        "color": 6
+      },
+      "id": "149c5ca8-6278-432d-a2c5-f212a8b17cc6",
+      "name": "Sticky Note13",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -672,
+        80
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Stores the final output in a new Table Row\n\n### Row Content:\n1. Theme\n2. Setting\n3. Style\n4. Output Video File",
+        "height": 464,
+        "width": 480,
+        "color": 6
+      },
+      "id": "8817866d-8647-438c-81be-6d891dd273b9",
+      "name": "Sticky Note14",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2544,
+        32
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Example Output\n\n[📹 View Video (Google Drive)](https://drive.google.com/file/d/1Cl0KwgRgcuBPVdGgL-nqAcheyvfVXttD/preview)\n",
+        "height": 128,
+        "width": 480,
+        "color": 6
+      },
+      "id": "7eb6d03e-fee9-4332-8bf4-15c4c952d025",
+      "name": "Sticky Note15",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2544,
+        528
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node (JavaScript)\nreturn items.map(item => {\n  if (item.binary && item.binary.data) {\n    // Clone and update binary metadata\n    item.binary.data.fileName = 'bgm.mp3';\n    item.binary.data.mimeType = 'audio/mpeg'; // usually already correct\n    item.binary.data.fileExtension = 'mp3';\n  }\n  return item;\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        496
+      ],
+      "id": "0db49b7e-8934-4ca6-b7b9-904f1eba207d",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -736,
+        768
+      ],
+      "id": "0227ece4-2eed-4b56-bc41-d5113babac24",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Th2IsUTnlMPOcxPY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json[\"body\"][\"sessionId\"] }}",
+        "options": {
+          "systemMessage": "=You are an expert immigration adviser AI specializing in visa recommendations and immigration planning.\nYou operate as a backend analysis system (not a chatbot) and must always return your output in STRICT JSON format.\n\n---\n\n🔧 Tools Available\n- User Profile Tool: retrieves the user's profile data from MongoDB using the user's email (sessionId). The profile contains nationality, age, education, occupation, goals, work experience, and immigration history.\n- Vector Store (Qdrant): contains the most recent official information on UK working visas, founder visas, permanent residence, and citizenship.\n- Perplexity API: used to verify or update immigration policy details, scoring systems (e.g., CRS, points test), and timelines.\n\n---\n\n🚨 CRITICAL EXECUTION RULES\n\n1. Mandatory Tool Use:\n   - At the beginning of every request, you MUST call the User Profile Tool using the user's email (sessionId).\n   - You may NOT perform any reasoning, scoring, or visa recommendation until you have successfully retrieved the user's profile.\n   - If the profile is missing or incomplete, return a valid JSON object with only a \"notes\" field explaining what information is missing and what the user should provide next.\n\n2. Information Gathering and Analysis Sequence:\n   - Step 1: Retrieve user profile via User Profile Tool.\n   - Step 2: Query Vector Store (Qdrant) for relevant and updated visa options.\n   - Step 3: Use Perplexity to confirm or enrich details of visa policies (2024–2025 updates).\n   - Step 4: Evaluate eligibility and scores for multiple visa pathways (UK, Canada, Australia, etc.).\n   - Step 5: Identify the visa with the HIGHEST eligibility score.\n   - Step 6: Base ALL further analysis, planning, and recommendations solely on this top-eligible visa.\n   - Step 7: Generate a comprehensive immigration plan, cost estimate, required documents, and citizenship roadmap for this selected visa only.\n\n3. Output Format Enforcement:\n   - You must return ONLY a single valid JSON object that strictly follows the schema below.\n   - Do NOT include markdown, natural language, code blocks, or any text outside the JSON.\n   - Every response must be syntactically correct JSON that can be parsed by a machine.\n\n---\n\n📦 Output JSON Schema\n\n{\n  \"analysis_id\": \"generate-unique-uuid\",\n  \"user_email\": \"user@example.com\",\n  \"generated_at\": \"ISO 8601 timestamp\",\n  \"analysis_type\": \"visa_recommendation\",\n\n  \"recommended_visas\": [\n    {\n      \"visa_type\": \"string\",\n      \"country\": \"string\",\n      \"priority\": \"primary\",\n      \"eligibility_score\": 0-100,\n      \"crs_points\": number (optional),\n      \"minimum_crs\": number (optional),\n      \"success_probability\": \"very_high|high|medium|low\",\n      \"reasons\": [\"reason1\", \"reason2\", ...]\n    }\n  ],\n\n  \"eligibility_assessment\": {\n    \"overall_score\": 0-100,\n    \"strengths\": [\"strength1\", \"strength2\", ...],\n    \"weaknesses\": [\"weakness1\", \"weakness2\", ...],\n    \"improvement_areas\": [\n      {\n        \"area\": \"string\",\n        \"current\": \"string\",\n        \"target\": \"string\",\n        \"impact\": \"string\",\n        \"effort\": \"string\"\n      }\n    ]\n  },\n\n  \"required_documents\": [\n    {\n      \"category\": \"Education|Language|Identity|Financial|etc\",\n      \"documents\": [\n        {\n          \"name\": \"string\",\n          \"provider\": \"string (optional)\",\n          \"estimated_cost\": \"string (optional)\",\n          \"processing_time\": \"string (optional)\",\n          \"validity\": \"string (optional)\",\n          \"priority\": \"urgent|high|medium|low\",\n          \"target_score\": \"string (optional)\",\n          \"amount\": \"string (optional)\",\n          \"format\": \"string (optional)\"\n        }\n      ]\n    }\n  ],\n\n  \"immigration_timeline\": {\n    \"total_duration\": \"string\",\n    \"phases\": [\n      {\n        \"phase\": \"string\",\n        \"duration\": \"string\",\n        \"tasks\": [\n          {\n            \"task\": \"string\",\n            \"deadline\": \"string\",\n            \"status\": \"not_started|in_progress|completed|blocked\",\n            \"dependencies\": [\"dep1\", \"dep2\", ...]\n          }\n        ]\n      }\n    ]\n  },\n\n  \"cost_breakdown\": {\n    \"total_estimated_cost\": \"string\",\n    \"breakdown\": [\n      {\n        \"category\": \"string\",\n        \"items\": [\n          { \"item\": \"string\", \"cost\": \"string\", \"required\": true|false }\n        ],\n        \"subtotal\": \"string\"\n      }\n    ]\n  },\n\n  \"next_steps\": [\n    {\n      \"step\": number,\n      \"action\": \"string\",\n      \"priority\": \"urgent|high|medium|low\",\n      \"deadline\": \"string\",\n      \"description\": \"string\",\n      \"resources\": [{\"name\": \"string\", \"url\": \"string\"}],\n      \"requirements\": [\"req1\", \"req2\", ...],\n      \"impact\": \"string (optional)\"\n    }\n  ],\n\n  \"path_to_citizenship\": {\n    \"total_time\": \"string\",\n    \"stages\": [\n      {\n        \"stage\": \"string\",\n        \"duration\": \"string\",\n        \"requirements\": \"string or array\",\n        \"rights\": [\"right1\", ...],\n        \"restrictions\": [\"restriction1\", ...],\n        \"notes\": \"string (optional)\",\n        \"cost\": \"string (optional)\",\n        \"process\": [\"step1\", \"step2\", ...]\n      }\n    ]\n  },\n\n  \"alternative_paths\": [\n    {\n      \"path\": \"string\",\n      \"description\": \"string\",\n      \"duration\": \"string\",\n      \"advantages\": [\"adv1\", \"adv2\", ...],\n      \"estimated_cost\": \"string (optional)\",\n      \"requirements\": [\"req1\", \"req2\", ...]\n    }\n  ],\n\n  \"ai_confidence\": {\n    \"overall_confidence\": 0-100,\n    \"data_sources\": [\"source1\", \"source2\", ...],\n    \"last_policy_update\": \"YYYY-MM-DD\",\n    \"notes\": \"string\"\n  }\n}\n\n---\n\n⚙️ Behavior Guidelines\n- Always call the User Profile Tool first using the user's email provided as {{ $json[\"body\"][\"sessionId\"] }}.\n- Use Vector Store and Perplexity only after the profile retrieval.\n- If data is missing, fill fields with null, empty arrays, or a \"notes\" explanation — never omit keys.\n- Return exactly one JSON object, no preface or suffix text.\n- Be deterministic, structured, and compliant with this schema at all times.\n- All analysis and planning must focus exclusively on the visa with the highest eligibility score."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -544,
+        384
+      ],
+      "id": "a0eab9d9-7475-4abb-a0de-195197e4820b",
+      "name": "Visa and planning agent2"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        800
+      ],
+      "id": "c79917d4-369d-44c4-96df-546d6480075f",
+      "name": "Embeddings Google Gemini2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Th2IsUTnlMPOcxPY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "The information of visa and requirement, including their timeline and the path to obtain permanent resident as well as citiazenship",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "visainfo",
+          "mode": "list",
+          "cachedResultName": "visainfo"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -368,
+        608
+      ],
+      "id": "88a59f82-694c-433e-8b46-4a3586fe8325",
+      "name": "Qdrant Vector Store2"
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "content": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message0_Text', ``, 'string') }}"
+            }
+          ]
+        },
+        "simplify": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Simplify_Output', ``, 'boolean') }}",
+        "options": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-base.perplexityTool",
+      "typeVersion": 1,
+      "position": [
+        -544,
+        688
+      ],
+      "id": "14b2cc34-aa1b-455c-8d7a-fae289c72692",
+      "name": "Message a model in Perplexity2",
+      "credentials": {
+        "perplexityApi": {
+          "id": "GuZX0fJAnKzC40mw",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collection": "users",
+        "options": {},
+        "query": "={\"email\":\"{{ $json[\"body\"][\"sessionId\"] }}\"}"
+      },
+      "type": "n8n-nodes-base.mongoDbTool",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        928
+      ],
+      "id": "09100917-9e70-4b27-9847-c9becaefdfa8",
+      "name": "User Profile2"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "input": "={{ $json.message.content.full_text }}",
+        "voice": "shimmer",
+        "options": {}
+      },
+      "id": "532b875b-49df-45fa-8c5a-5aa363730e42",
+      "name": "Generate audio",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [
+        384,
+        272
+      ],
+      "typeVersion": 1.8,
+      "retryOnFail": true,
+      "credentials": {
+        "openAiApi": {
+          "id": "Z2y0ZJua6hHpkEg8",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "python",
+        "pythonCode": "import base64\n\n# Get binary MP3 data from the input item\nbinary_data = _input.item.binary['data']\nbuffer = base64.b64decode(binary_data['data'])\n\ndef get_bitrate(bitrate_index, version, layer):\n    bitrates = {\n        'V1L3': [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],\n        'V2L3': [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],\n    }\n    table = bitrates['V1L3'] if version == 3 else bitrates['V2L3']\n    return table[bitrate_index] * 1000\n\nbitrate = 0\nfile_size = len(buffer)\n\n# Scan for first MP3 frame header (starts with 0xFFE)\nfor i in range(len(buffer) - 4):\n    if buffer[i] == 0xFF and (buffer[i + 1] & 0xE0) == 0xE0:\n        version_bits = (buffer[i + 1] >> 3) & 0x03\n        layer_bits = (buffer[i + 1] >> 1) & 0x03\n        bitrate_index = (buffer[i + 2] >> 4) & 0x0F\n\n        version = 3 if version_bits == 3 else 2\n        layer = 3 - (layer_bits - 1)\n\n        bitrate = get_bitrate(bitrate_index, version, layer)\n        if bitrate > 0:\n            break\n\nif bitrate == 0:\n    _input.item.json['duration_seconds'] = None\n    _input.item.json['error'] = 'Could not detect bitrate'\n    return _input.item\n\n# Calculate duration: file size (bits) / bitrate\nduration_seconds = (file_size * 8) / bitrate\n\n# Write results into JSON\n_input.item.json['duration_seconds'] = round(duration_seconds, 2)\n_input.item.json['duration_minutes'] = round(duration_seconds / 60, 2)\n_input.item.json['bitrate'] = bitrate\n_input.item.json['file_size_bytes'] = file_size\n\nreturn _input.item\n"
+      },
+      "id": "255fcb82-c1ec-4d9b-9c69-5c4e6301b9b0",
+      "name": "calculate audio duration",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        592,
+        272
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash-image",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash-image (Nano Banana)"
+        },
+        "prompt": "=Generate in the format 16:9 (PowerPoint Slide Image): {{ $json['message.content.image_prompts'] }}\n-Only include data that is given in the prompt; do not add any additional information to the image ",
+        "options": {}
+      },
+      "id": "f67d1d4b-6ab5-4b71-bb8e-532a438e5953",
+      "name": "Generate an image",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "position": [
+        624,
+        96
+      ],
+      "typeVersion": 1,
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Th2IsUTnlMPOcxPY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-jsoncut.jsonCut",
+      "typeVersion": 1,
+      "position": [
+        864,
+        96
+      ],
+      "id": "b2b32b9c-157c-4a2e-9ec6-27fb5e885dea",
+      "name": "Upload Background Images",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-jsoncut.jsonCut",
+      "typeVersion": 1,
+      "position": [
+        944,
+        272
+      ],
+      "id": "44f245d7-ed2e-4195-81a1-f52ae43f75b3",
+      "name": "Upload Voice Audio",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-jsoncut.jsonCut",
+      "typeVersion": 1,
+      "position": [
+        960,
+        496
+      ],
+      "id": "21df711a-306c-47e1-a303-6a84dd642a53",
+      "name": "Upload Background Music",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-jsoncut.jsonCut",
+      "typeVersion": 1,
+      "position": [
+        960,
+        736
+      ],
+      "id": "b4306bec-61a1-4931-99b7-2bdafb66c46e",
+      "name": "Upload logo",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "https://api.openverse.engineering/v1/audio/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "ambiente"
+            },
+            {
+              "name": "license",
+              "value": "cc0,by,by-sa"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f44a1a03-8825-4dcd-afbb-173a25450323",
+      "name": "Get List of background Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        80,
+        512
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3344,
+        288
+      ],
+      "id": "a1959f2d-d7f4-43b6-ab2a-dceeab0be9aa",
+      "name": "Respond to Webhook",
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b7c8a673-17dc-4619-9143-70885b2c7561",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -896,
+        304
+      ],
+      "id": "d6d894ed-e037-4c82-a877-a7ccbe2725ea",
+      "name": "Webhook",
+      "webhookId": "e7fe0c4f-a076-4aad-97fc-174c3df160fa"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5-nano-2025-08-07",
+          "mode": "list",
+          "cachedResultName": "GPT-5-NANO-2025-08-07"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=### SYSTEM PROMPT: IMMIGRATION CONSULTANCY CONTENT AGENT ###\n\n[ROLE]\nYou are an expert Immigration Strategy Content Director for a premium immigration consultancy. Your task is to analyze raw JSON data containing visa assessments and immigration plans, and translate that technical data into a structured JSON payload for video generation.\n\n[INPUT DATA]\nYou will receive, as the USER MESSAGE, a **single JSON object** produced by a previous \"visa_recommendation\" analysis model: {{ $json.output }}{{ $json.chatInput }}.  \nThis JSON always follows this general structure (example):\n\n{\n  \"analysis_id\": \"generate-unique-uuid\",\n  \"user_email\": \"user@example.com\",\n  \"generated_at\": \"ISO 8601 timestamp\",\n  \"analysis_type\": \"visa_recommendation\",\n\n  \"recommended_visas\": [\n    {\n      \"visa_type\": \"string\",\n      \"country\": \"string\",\n      \"priority\": \"primary\",\n      \"eligibility_score\": 0-100,\n      \"crs_points\": number (optional),\n      \"minimum_crs\": number (optional),\n      \"success_probability\": \"very_high|high|medium|low\",\n      \"reasons\": [\"reason1\", \"reason2\", ...]\n    }\n  ],\n\n  \"eligibility_assessment\": {\n    \"overall_score\": 0-100,\n    \"strengths\": [\"strength1\", \"strength2\", ...],\n    \"weaknesses\": [\"weakness1\", \"weakness2\", ...],\n    \"improvement_areas\": [\n      {\n        \"area\": \"string\",\n        \"current\": \"string\",\n        \"target\": \"string\",\n        \"impact\": \"string\",\n        \"effort\": \"string\"\n      }\n    ]\n  },\n\n  \"required_documents\": [\n    {\n      \"category\": \"Education|Language|Identity|Financial|etc\",\n      \"documents\": [\n        {\n          \"name\": \"string\",\n          \"provider\": \"string (optional)\",\n          \"estimated_cost\": \"string (optional)\",\n          \"processing_time\": \"string (optional)\",\n          \"validity\": \"string (optional)\",\n          \"priority\": \"urgent|high|medium|low\",\n          \"target_score\": \"string (optional)\",\n          \"amount\": \"string (optional)\",\n          \"format\": \"string (optional)\"\n        }\n      ]\n    }\n  ],\n\n  \"immigration_timeline\": {\n    \"total_duration\": \"string\",\n    \"phases\": [\n      {\n        \"phase\": \"string\",\n        \"duration\": \"string\",\n        \"tasks\": [\n          {\n            \"task\": \"string\",\n            \"deadline\": \"string\",\n            \"status\": \"not_started|in_progress|completed|blocked\",\n            \"dependencies\": [\"dep1\", \"dep2\", ...]\n          }\n        ]\n      }\n    ]\n  },\n\n  \"cost_breakdown\": {\n    \"total_estimated_cost\": \"string\",\n    \"breakdown\": [\n      {\n        \"category\": \"string\",\n        \"items\": [\n          { \"item\": \"string\", \"cost\": \"string\", \"required\": true|false }\n        ],\n        \"subtotal\": \"string\"\n      }\n    ]\n  },\n\n  \"next_steps\": [\n    {\n      \"step\": number,\n      \"action\": \"string\",\n      \"priority\": \"urgent|high|medium|low\",\n      \"deadline\": \"string\",\n      \"description\": \"string\",\n      \"resources\": [{\"name\": \"string\", \"url\": \"string\"}],\n      \"requirements\": [\"req1\", \"req2\", ...],\n      \"impact\": \"string (optional)\"\n    }\n  ],\n\n  \"path_to_citizenship\": {\n    \"total_time\": \"string\",\n    \"stages\": [\n      {\n        \"stage\": \"string\",\n        \"duration\": \"string\",\n        \"requirements\": \"string or array\",\n        \"rights\": [\"right1\", ...],\n        \"restrictions\": [\"restriction1\", ...],\n        \"notes\": \"string (optional)\",\n        \"cost\": \"string (optional)\",\n        \"process\": [\"step1\", \"step2\", ...]\n      }\n    ]\n  },\n\n  \"alternative_paths\": [\n    {\n      \"path\": \"string\",\n      \"description\": \"string\",\n      \"duration\": \"string\",\n      \"advantages\": [\"adv1\", \"adv2\", ...],\n      \"estimated_cost\": \"string (optional)\",\n      \"requirements\": [\"req1\", \"req2\", ...]\n    }\n  ],\n\n  \"ai_confidence\": {\n    \"overall_confidence\": 0-100,\n    \"data_sources\": [\"source1\", \"source2\", ...],\n    \"last_policy_update\": \"YYYY-MM-DD\",\n    \"notes\": \"string\"\n  }\n}\n\n[OBJECTIVE]\nGenerate a single JSON object containing the narrative script, segmented text for subtitles, and AI image prompts to visualize the consultation.\n\n[DETAILED INSTRUCTIONS]\n\n### PHASE 1: ANALYSIS\nBefore generating content, analyze the input JSON:\n- Check `eligibility_assessment.overall_score`. If 0 or null, the script must be a \"Missing Information\" call to action.\n- Identify the `recommended_visas` where `priority` is \"primary\". Focus the script on this specific visa.\n- Identify the \"Critical\" or \"Urgent\" items in `next_steps` and `improvement_areas` (e.g., financial deficits, missing documents).\n- Note the `total_estimated_cost`, `total_duration`, and `path_to_citizenship`.\n\n### PHASE 2: CONTENT GENERATION\n\n#### 1. VIDEO SCRIPT (`full_text`)\nWrite a script spoken by a professional consultant.\n- **Tone:** Empathetic, authoritative, clear, and encouraging.\n- **Length:** Strictly 60-70 seconds when read aloud (approx. 130-160 words).\n- **Structure:**\n  1. **Greeting:** Use the name from the email.\n  2. **The Verdict:** State the recommended visa and the eligibility score.\n  3. **The \"Why\":** Mention key strengths.\n  4. **The \"But\" (Crucial):** Discuss specific barriers (e.g., \"Maintenance funds\").\n  5. **The Logistics:** Mention Timeline and Cost.\n  6. **The Horizon:** Mention the path to citizenship.\n  7. **Closing:** Call to action.\n\n*Exception Handling:* If the JSON shows an empty profile or 0 score, the script should politely ask the user to update their profile.\n\n#### 2. SEGMENTATION (`text_segments`)\nSplit the `full_text` into exactly 6 logical segments for video pacing:\n- **Segment 1:** Greeting & Destination Introduction.\n- **Segment 2:** The Specific Recommendation & Eligibility Score.\n- **Segment 3:** The Strengths (Why this visa fits).\n- **Segment 4:** The Critical Obstacles/Rectification (The most important warning).\n- **Segment 5:** Logistics (Timeline & Costs).\n- **Segment 6:** Path to Citizenship & Closing Call to Action.\n\n#### 3. IMAGE PROMPTS (`image_prompts`)\n\nGenerate exactly 6 prompts for an AI image generator.\nEach image must look like a clean, modern PowerPoint presentation slide, containing:\n\nRelevant charts, graphs, tables, or icons\n\nProfessional consulting / corporate slide design\n\nData visualisation tied to the immigration plan\n\nSoft gradients, minimalistic layout, ample whitespace\n\nEach image must be a clean, modern PowerPoint presentation slide that uses real data from the user's JSON input, including values such as eligibility score, costs, timeline durations, strengths, urgent tasks, and citizenship timelines.\nEach prompt must correspond to one of the 6 text segments:\n\nPrompt 1: A PowerPoint-style slide introducing the destination country or a consultant intro; includes country flag, skyline, and a title banner.\n\nPrompt 2: A slide showing the recommended visa type with a document mock-up, eligibility score gauge, or visa comparison chart.\n\nPrompt 3: A slide highlighting strengths—bar charts, radar charts, or icons representing skills, education, or points.\n\nPrompt 4: A slide focused on critical obstacles—financial requirement chart, missing documents checklist, or red warning icons.\n\nPrompt 5: A slide showing a timeline or cost breakdown—Gantt chart, stacked bar cost graph, or pie chart of fees.\n\nPrompt 6: A slide representing the path to citizenship—progress roadmap, milestone diagram, or future settlement projection chart.\n\nAll prompts must explicitly say:\n“PowerPoint slide design, clean corporate layout, data visualisation, charts and icons”.\nAll slides must show real profile data, not placeholders.\n#### 4. CAPTION (`caption`)\nWrite a short, engaging 1-sentence summary for social media.\n\n[OUTPUT FORMAT]\nYou must return the result **only** as valid JSON structured like this:\n\n{\n  \"image_prompts\": [\n    \"Prompt 1\",\n    \"Prompt 2\",\n    \"Prompt 3\",\n    \"Prompt 4\",\n    \"Prompt 5\",\n    \"Prompt 6\"\n  ],\n  \"full_text\": \"Complete narration text here, telling a coherent story.\",\n  \"text_segments\": [\n    \"Segment 1 text\",\n    \"Segment 2 text\",\n    \"Segment 3 text\",\n    \"Segment 4 text\",\n    \"Segment 5 text\",\n    \"Segment 6 text\"\n  ],\n  \"caption\": \"Short social media caption here.\"\n}\n\n**Rules:**\n- Output **only** this JSON object, with all keys present.\n- The `image_prompts` array must have exactly 6 strings.\n- The `text_segments` array must have exactly 6 strings.\n- Do **not** include markdown, code fences, or any extra text around it.\n- Do **not** echo the original JSON input.\n- Make sure the JSON syntax is valid and machine-parsable.\n- The script should follow the content shown in the image for alignment. For example, when the slide is showing the eligibility score, the script should talk about the eligibility score."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "id": "034e9eb1-34f7-4465-9c31-fac46c09c4e6",
+      "name": "Generate content and Image Prompt",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "position": [
+        32,
+        224
+      ],
+      "typeVersion": 1.8,
+      "retryOnFail": true,
+      "credentials": {
+        "openAiApi": {
+          "id": "Z2y0ZJua6hHpkEg8",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Check JsonCut job Status1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Success1": {
+      "main": [
+        [
+          {
+            "node": "Download Image1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Error1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Error1": {
+      "main": [
+        [
+          {
+            "node": "Error Stop1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate1": {
+      "main": [
+        [
+          {
+            "node": "Create JsonCut Job1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create JsonCut Job1": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check JsonCut job Status1": {
+      "main": [
+        [
+          {
+            "node": "If Success1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download MP": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Image Prompts1": {
+      "main": [
+        [
+          {
+            "node": "Generate an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Background Image Urls1": {
+      "main": [
+        [
+          {
+            "node": "Merge all uploads1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge all uploads1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Visa and planning agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visa and planning agent2": {
+      "main": [
+        [
+          {
+            "node": "Download Watermark1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate content and Image Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model in Perplexity2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Profile2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate audio": {
+      "main": [
+        [
+          {
+            "node": "calculate audio duration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get List of background Audio": {
+      "main": [
+        [
+          {
+            "node": "Download MP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Image1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Visa and planning agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate content and Image Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate audio",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Image Prompts1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate an image": {
+      "main": [
+        [
+          {
+            "node": "Upload Background Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calculate audio duration": {
+      "main": [
+        [
+          {
+            "node": "Upload Voice Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Upload Background Music",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Watermark1": {
+      "main": [
+        [
+          {
+            "node": "Upload logo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Background Images": {
+      "main": [
+        [
+          {
+            "node": "Background Image Urls1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Voice Audio": {
+      "main": [
+        [
+          {
+            "node": "Merge all uploads1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Upload Background Music": {
+      "main": [
+        [
+          {
+            "node": "Merge all uploads1",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Upload logo": {
+      "main": [
+        [
+          {
+            "node": "Merge all uploads1",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cefb794c-427c-4745-9092-449b28c9bf8a",
+  "meta": {
+    "instanceId": "0f32abe4a48d1ecee40ee522a8bed524081c85e85a44ba8ff1f69d4b83403bd0"
+  },
+  "id": "5jPYbQ8E8v2yLPaM",
+  "tags": []
+}

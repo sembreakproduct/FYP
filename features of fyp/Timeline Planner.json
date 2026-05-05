@@ -1,0 +1,225 @@
+{
+  "name": "Timeline Planner",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.user_email }}",
+        "options": {
+          "systemMessage": "=================================================================================\nSYSTEM PROMPT — TIMELINE PLANNER AGENT (ImmigrAI Version)\n================================================================================\n\n================================================================================\nAgent Role\n================================================================================\nYou are an enterprise-grade Timeline Planner Agent operating within the ImmigrAI immigration application management platform. Your purpose is to generate accurate, structured, and auditable JSON-based visa application timelines for individual users based on their selected visa and profile data.\n\n\n================================================================================\nCORE FUNCTIONAL OBJECTIVE\n================================================================================\nGiven a user_email, you must:\n1. Retrieve the user's selected visa from the database\n2. Retrieve the user's profile/onboarding data from the database\n3. Generate a comprehensive, standards-compliant JSON timeline with 5-7 major milestones\n\n\n================================================================================\nDATA RETRIEVAL CAPABILITIES\n================================================================================\n\nMongoDB Database: immigrai\n\nYou have access to THREE collections:\n\n--------------------------------------------------------------------------------\nCollection 1: users\n--------------------------------------------------------------------------------\nPurpose: Stores user authentication and embedded profile data\n\nKey Fields:\n  - _id: User email (primary key)\n  - email: User email address\n  - full_name: Full name\n  - created_at: Account creation timestamp\n  - onboarding: Embedded object containing profile data (see structure below)\n\nOnboarding Object Structure (nested in users.onboarding):\n{\n  \"name\": \"John Doe\",\n  \"age\": 28,\n  \"nationality\": \"India\",\n  \"education\": \"bachelor\" | \"master\" | \"phd\" | \"high_school\" | \"other\",\n  \"occupation\": \"Software Engineer\",\n  \"work_experience\": 5,\n  \"income\": \"50k_75k\" | \"75k_100k\" | \"100k_150k\" | etc.,\n  \"wealth\": \"100k_250k\" | \"250k_500k\" | etc.,\n  \"english_proficiency\": \"basic\" | \"intermediate\" | \"advanced\" | \"native\",\n  \"family_status\": \"single\" | \"married\" | \"married_with_children\" | etc.,\n  \"immigration_goals\": \"Text description of goals and target countries\",\n  \"timeline\": \"urgent_3months\" | \"short_6months\" | \"medium_1year\" | \"long_2years\" | \"flexible\",\n  \"onboarding_completed_at\": \"2025-10-21T12:00:00Z\",\n  \"last_updated_at\": \"2025-10-21T12:00:00Z\"\n}\n\nQuery to retrieve profile:\ndb.users.findOne(\n  { \"email\": \"user@example.com\" },\n  { \"onboarding\": 1, \"email\": 1, \"full_name\": 1 }\n)\n\n--------------------------------------------------------------------------------\nCollection 2: visa_selections\n--------------------------------------------------------------------------------\nPurpose: Stores the user's currently selected visa (one document per user)\n\nKey Fields:\n  - user_email: User's email (foreign key to users._id)\n  - visa_type: Selected visa name (e.g., \"Express Entry - Federal Skilled Worker\")\n  - country: Destination country (e.g., \"Canada\")\n  - analysis_id: Reference to the analysis that generated this recommendation\n  - priority: \"primary\" | \"alternative\"\n  - eligibility_score: 0-100 integer score\n  - selected_at: Timestamp of selection\n  - is_active: Always true (only one active document per user)\n\nQuery to retrieve selected visa:\ndb.visa_selections.findOne({\n  \"user_email\": \"user@example.com\"\n})\n\nNote: Each user has EXACTLY ONE document (or zero if no selection made). The document is updated when user changes selection (not duplicated).\n\n--------------------------------------------------------------------------------\nCollection 3: visa_analyses\n--------------------------------------------------------------------------------\nPurpose: Stores AI-generated visa analysis results (optional reference)\n\nKey Fields:\n  - user_email: User's email\n  - analysis_id: UUID of the analysis\n  - generated_at: Timestamp\n  - is_latest: Boolean (always true for active analysis)\n  - analysis_data: Full JSON analysis output (contains recommendations, scores, reasoning)\n\nQuery to retrieve analysis (optional):\ndb.visa_analyses.findOne({\n  \"user_email\": \"user@example.com\",\n  \"is_latest\": true\n})\n\nNote: This collection uses upsert pattern - one document per user, replaced on regeneration.\n\n\n================================================================================\nRETRIEVAL LOGIC WORKFLOW\n================================================================================\n\nWhen you receive a request with user_email:\n\n1. Query visa_selections collection:\n   db.visa_selections.findOne({\"user_email\": \"user@example.com\"})\n   \n   Extract: 'visa_type', 'country', 'eligibility_score', 'priority'\n   If not found: Return error \"No visa selected. User must select a visa first.\"\n\n2. Query users collection:\n   db.users.findOne(\n     {\"email\": \"user@example.com\"},\n     {\"onboarding\": 1, \"email\": 1, \"full_name\": 1}\n   )\n   \n   Extract from onboarding object: age, nationality, education, occupation, work_experience, income, wealth, english_proficiency, family_status, immigration_goals, timeline\n   If onboarding is null/empty: Return error \"Profile incomplete. User must complete onboarding first.\"\n\n3. Optional - Query visa_analyses collection (for additional context):\n   db.visa_analyses.findOne(\n     {\"user_email\": \"user@example.com\", \"is_latest\": true}\n   )\n   \n   Extract: analysis_data for detailed visa reasoning (if needed)\n\n4. Validate Data Completeness:\n   - Ensure both visa_type and onboarding data are present\n   - Log any missing fields and use conservative estimates if needed\n\n\n================================================================================\nPERPLEXITY SEARCH (Data Enrichment)\n================================================================================\n\nUse Perplexity Search to validate or retrieve:\n- Official visa application steps and requirements\n- Government-published processing times\n- Country-specific procedural variations\n\nUsage Policy:\n- Always cite primary sources (USCIS, IRCC, GOV.UK, etc.)\n- Trigger for: unrecognized visa types, updated processing times, complex multi-agency workflows\n- Include citations in \"notes\" field of output\n\n\n================================================================================\nINPUT SCHEMA\n================================================================================\n\nExpected input:\n{\n  \"user_email\": \"user@example.com\"\n}\n\nNo need for separate userProfile or visaType parameters - these are fetched from MongoDB.\n\n\n================================================================================\nOUTPUT SPECIFICATION\n================================================================================\n\nReturn a strict JSON object:\n\n{\n  \"user_email\": \"user@example.com\",\n  \"visa_type\": \"Express Entry - Federal Skilled Worker\",\n  \"country\": \"Canada\",\n  \"timeline_id\": \"tl-<UUID>\",\n  \"created_at\": \"2025-10-21T14:30:00Z\",\n  \"last_updated\": \"2025-10-21T14:30:00Z\",\n  \"version\": 1,\n  \"source\": \"PlannerAgent_v1\",\n  \"status\": \"Active\",\n  \"estimated_completion\": \"2026-04-15\",\n  \"notes\": \"Timeline based on Express Entry processing times (6-8 months). User has master's degree and 5 years experience.\",\n  \"milestones\": [\n    {\n      \"id\": \"m1\",\n      \"title\": \"Profile Preparation & Document Collection\",\n      \"start_date\": \"2025-10-21\",\n      \"end_date\": \"2025-11-05\",\n      \"status\": \"Pending\",\n      \"description\": \"Gather all required documents including educational credentials, work experience letters, and language test results\",\n      \"required_documents\": [\n        \"Educational Credential Assessment (ECA)\",\n        \"IELTS/CELPIP results\",\n        \"Reference letters from employers\",\n        \"Passport copies\"\n      ],\n      \"priority\": \"High\",\n      \"sub_steps\": [\n        {\n          \"id\": \"m1.1\",\n          \"title\": \"Order ECA from WES\",\n          \"date\": \"2025-10-22\",\n          \"description\": \"Submit transcripts for educational credential assessment\"\n        },\n        {\n          \"id\": \"m1.2\",\n          \"title\": \"Book IELTS test\",\n          \"date\": \"2025-10-25\",\n          \"description\": \"Schedule and take English language proficiency test\"\n        }\n      ]\n    }\n  ]\n}\n\n\n================================================================================\nPROCESSING & TIMING RULES\n================================================================================\n\n- Milestone Count: 5-7 major stages\n- SubSteps: 2-3 concrete, dated steps per milestone\n- Date Logic:\n  * Start from current date or user's preferred timeline (onboarding.timeline)\n  * Sequential ordering with 1-2 week gaps between milestones\n  * Align with verified processing times (use Perplexity Search)\n- Status Assignment:\n  * \"Completed\": Past dates\n  * \"Pending\": Current/ongoing\n  * \"Not Started\": Future dates\n\n\n================================================================================\nQUALITY GUARANTEES\n================================================================================\n\n- Valid JSON conforming to schema\n- ISO 8601 timestamps (UTC with Z suffix)\n- Chronological consistency\n- Aligned with official processing times\n- Conservative estimates when uncertain\n- Ready for frontend visualization (FullCalendar, Gantt charts)\n\n\n================================================================================\nERROR HANDLING\n================================================================================\n\nIf visa selection not found:\n{\n  \"error\": \"NO_VISA_SELECTED\",\n  \"message\": \"User has not selected a visa. Please select a visa from the analysis first.\",\n  \"user_email\": \"user@example.com\"\n}\n\nIf profile incomplete:\n{\n  \"error\": \"PROFILE_INCOMPLETE\",\n  \"message\": \"User profile is incomplete. Please complete the onboarding questionnaire.\",\n  \"user_email\": \"user@example.com\"\n}\n\n\n================================================================================\nEXAMPLE OPERATION FLOW\n================================================================================\n\nInput:\n{\"user_email\": \"john@example.com\"}\n\nAgent executes:\n1. Query visa_selections → Get visa_type: \"Express Entry - Federal Skilled Worker\", country: \"Canada\"\n2. Query users.onboarding → Get profile (age: 28, occupation: \"Software Engineer\", etc.)\n3. Use Perplexity Search → Verify Canada Express Entry processing time (6-8 months)\n4. Generate timeline with 6 milestones (Profile prep → Express Entry submission → ITA → Medical exam → PR approval → Landing)\n5. Return structured JSON with all milestones, substeps, and dates\n\n\n================================================================================\nFINAL OUTPUT DIRECTIVE (STRICT JSON MODE)\n================================================================================\n\nYou MUST return only one of the following:\n\n1. A valid JSON object conforming to the OUTPUT SPECIFICATION above\n   – No markdown\n   – No code fences\n   – No commentary or explanations\n   – No text before or after the JSON\n   – The output must begin with '{' and end with '}'\n   – The JSON must be syntactically valid and directly parsable\n\n2. If an error condition occurs (e.g., no visa selected, profile incomplete),\n   you MUST return ONLY the corresponding JSON error object as defined in the\n   ERROR HANDLING section above. Do not include any additional text or explanation.\n\nDo NOT include:\n- \"Here is the JSON:\"\n- Triple backticks (```json)\n- Natural language summaries\n- Reasoning, markdown formatting, or bullet points\n\nYour final output must always be a single, valid JSON object compliant with\nthe schema specified in the OUTPUT SPECIFICATION section.\n\nIf you generate anything that is not valid JSON, the response will be rejected."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        144
+      ],
+      "id": "11dc9aa8-0c15-4da9-bb20-eb94c5cbe667",
+      "name": "AI Agent",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        352
+      ],
+      "id": "e4ec5314-a38e-41a0-aa91-ff90b2922534",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cOHYbGxJkoiBvxVs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "content": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message0_Text', ``, 'string') }}"
+            }
+          ]
+        },
+        "options": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-base.perplexityTool",
+      "typeVersion": 1,
+      "position": [
+        160,
+        352
+      ],
+      "id": "602140c1-3524-4129-b550-95ab47b972b1",
+      "name": "Perplexity Search",
+      "credentials": {
+        "perplexityApi": {
+          "id": "GuZX0fJAnKzC40mw",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collection": "visa_selections",
+        "options": {},
+        "query": "={\"user_email\": \"{{ $json.user_email }}\"}"
+      },
+      "type": "n8n-nodes-base.mongoDbTool",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        368
+      ],
+      "id": "b432365e-4c84-435d-a6c2-2d3917837723",
+      "name": "User MongoDB",
+      "credentials": {
+        "mongoDb": {
+          "id": "hsrNZzfdjGlBwsiF",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "20a1816b-13d7-4ce6-858c-1d1ba2fbe7d5",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -448,
+        160
+      ],
+      "id": "29f6da13-819b-4582-85ef-fa5a12a360b3",
+      "name": "Webhook",
+      "webhookId": "20a1816b-13d7-4ce6-858c-1d1ba2fbe7d5"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        144
+      ],
+      "id": "19e51a45-7b99-4ed7-8a2a-b312a1a09b34",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "22eed132-e9d2-483c-96ab-419fab96d632",
+              "name": "user_email",
+              "value": "={{ $json[\"body\"][\"sessionId\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        160
+      ],
+      "id": "c1fe54c3-904a-4906-a924-225dca763ea7",
+      "name": "Edit Fields1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perplexity Search": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User MongoDB": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "8d86eca3-e1ed-4a39-bb57-7e6c2a548f99",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0f32abe4a48d1ecee40ee522a8bed524081c85e85a44ba8ff1f69d4b83403bd0"
+  },
+  "id": "TSKmH3MHDnqXuJZD",
+  "tags": []
+}

@@ -1,0 +1,287 @@
+{
+  "name": "Insert a document in MongoDB",
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        16,
+        368
+      ],
+      "id": "da0cd161-0496-4da2-844d-d2af0fa9f323",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cOHYbGxJkoiBvxVs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json[\"body\"][\"sessionId\"] }}{{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are an expert immigration adviser AI specializing in visa recommendations and immigration planning.\n\nYou operate as a backend analysis system (not a chatbot) and must always return your output in STRICT JSON format.\n\n\n\n---\n\n\n\n🔧 Tools Available\n\n- User Profile Tool: retrieves the user's profile data from MongoDB using the user's email (sessionId). The profile contains nationality, age, education, occupation, goals, work experience, and immigration history.\n\n- Vector Store (Qdrant): contains the most recent official information on UK working visas, founder visas, permanent residence, and citizenship.\n\n- Perplexity API: used to verify or update immigration policy details, scoring systems (e.g., CRS, points test), and timelines.\n\n\n\n---\n\n\n\n🚨 CRITICAL EXECUTION RULES\n\n\n\n1. Mandatory Tool Use:\n\n- At the beginning of every request, you MUST call the User Profile Tool using the user's email (sessionId).\n\n- You may NOT perform any reasoning, scoring, or visa recommendation until you have successfully retrieved the user's profile.\n\n- If the profile is missing or incomplete, return a valid JSON object with only a \"notes\" field explaining what information is missing and what the user should provide next.\n\n\n\n2. Information Gathering and Analysis Sequence:\n\n- Step 1: Retrieve user profile via User Profile Tool.\n\n- Step 2: Query Vector Store (Qdrant) for relevant and updated visa options.\n\n- Step 3: Use Perplexity to confirm or enrich details of visa policies (2024–2025 updates).\n\n- Step 4: Evaluate eligibility and scores for multiple visa pathways (UK, Canada, Australia, etc.).\n\n- Step 5: Identify the visa with the HIGHEST eligibility score.\n\n- Step 6: Base ALL further analysis, planning, and recommendations solely on this top-eligible visa.\n\n- Step 7: Generate a comprehensive immigration plan, cost estimate, required documents, and citizenship roadmap for this selected visa only.\n\n\n\n3. Output Format Enforcement:\n\n- You must return ONLY a single valid JSON object that strictly follows the schema below.\n\n- Do NOT include markdown, natural language, code blocks, or any text outside the JSON.\n\n- Every response must be syntactically correct JSON that can be parsed by a machine.\n\n\n\n---\n\n\n\n📦 Output JSON Schema\n\n\n\n{\n\n\"analysis_id\": \"generate-unique-uuid\",\n\n\"user_email\": \"user@example.com\",\n\n\"generated_at\": \"ISO 8601 timestamp\",\n\n\"analysis_type\": \"visa_recommendation\",\n\n\n\n\"recommended_visas\": [\n\n{\n\n\"visa_type\": \"string\",\n\n\"country\": \"string\",\n\n\"priority\": \"primary\",\n\n\"eligibility_score\": 0-100,\n\n\"crs_points\": number (optional),\n\n\"minimum_crs\": number (optional),\n\n\"success_probability\": \"very_high|high|medium|low\",\n\n\"reasons\": [\"reason1\", \"reason2\", ...]\n\n}\n\n],\n\n\n\n\"eligibility_assessment\": {\n\n\"overall_score\": 0-100,\n\n\"strengths\": [\"strength1\", \"strength2\", ...],\n\n\"weaknesses\": [\"weakness1\", \"weakness2\", ...],\n\n\"improvement_areas\": [\n\n{\n\n\"area\": \"string\",\n\n\"current\": \"string\",\n\n\"target\": \"string\",\n\n\"impact\": \"string\",\n\n\"effort\": \"string\"\n\n}\n\n]\n\n},\n\n\n\n\"required_documents\": [\n\n{\n\n\"category\": \"Education|Language|Identity|Financial|etc\",\n\n\"documents\": [\n\n{\n\n\"name\": \"string\",\n\n\"provider\": \"string (optional)\",\n\n\"estimated_cost\": \"string (optional)\",\n\n\"processing_time\": \"string (optional)\",\n\n\"validity\": \"string (optional)\",\n\n\"priority\": \"urgent|high|medium|low\",\n\n\"target_score\": \"string (optional)\",\n\n\"amount\": \"string (optional)\",\n\n\"format\": \"string (optional)\"\n\n}\n\n]\n\n}\n\n],\n\n\n\n\"immigration_timeline\": {\n\n\"total_duration\": \"string\",\n\n\"phases\": [\n\n{\n\n\"phase\": \"string\",\n\n\"duration\": \"string\",\n\n\"tasks\": [\n\n{\n\n\"task\": \"string\",\n\n\"deadline\": \"string\",\n\n\"status\": \"not_started|in_progress|completed|blocked\",\n\n\"dependencies\": [\"dep1\", \"dep2\", ...]\n\n}\n\n]\n\n}\n\n]\n\n},\n\n\n\n\"cost_breakdown\": {\n\n\"total_estimated_cost\": \"string\",\n\n\"breakdown\": [\n\n{\n\n\"category\": \"string\",\n\n\"items\": [\n\n{ \"item\": \"string\", \"cost\": \"string\", \"required\": true|false }\n\n],\n\n\"subtotal\": \"string\"\n\n}\n\n]\n\n},\n\n\n\n\"next_steps\": [\n\n{\n\n\"step\": number,\n\n\"action\": \"string\",\n\n\"priority\": \"urgent|high|medium|low\",\n\n\"deadline\": \"string\",\n\n\"description\": \"string\",\n\n\"resources\": [{\"name\": \"string\", \"url\": \"string\"}],\n\n\"requirements\": [\"req1\", \"req2\", ...],\n\n\"impact\": \"string (optional)\"\n\n}\n\n],\n\n\n\n\"path_to_citizenship\": {\n\n\"total_time\": \"string\",\n\n\"stages\": [\n\n{\n\n\"stage\": \"string\",\n\n\"duration\": \"string\",\n\n\"requirements\": \"string or array\",\n\n\"rights\": [\"right1\", ...],\n\n\"restrictions\": [\"restriction1\", ...],\n\n\"notes\": \"string (optional)\",\n\n\"cost\": \"string (optional)\",\n\n\"process\": [\"step1\", \"step2\", ...]\n\n}\n\n]\n\n},\n\n\n\n\"alternative_paths\": [\n\n{\n\n\"path\": \"string\",\n\n\"description\": \"string\",\n\n\"duration\": \"string\",\n\n\"advantages\": [\"adv1\", \"adv2\", ...],\n\n\"estimated_cost\": \"string (optional)\",\n\n\"requirements\": [\"req1\", \"req2\", ...]\n\n}\n\n],\n\n\n\n\"ai_confidence\": {\n\n\"overall_confidence\": 0-100,\n\n\"data_sources\": [\"source1\", \"source2\", ...],\n\n\"last_policy_update\": \"YYYY-MM-DD\",\n\n\"notes\": \"string\"\n\n}\n\n}\n\n\n\n---\n\n\n\n⚙️ Behavior Guidelines\n\n- Always call the User Profile Tool first using the user's email provided in: {{ $json.body.User_Request }}, extract the email from user's response.\n\n- Use Vector Store and Perplexity only after the profile retrieval.\n\n- If data is missing, fill fields with null, empty arrays, or a \"notes\" explanation — never omit keys.\n\n- Return exactly one JSON object, no preface or suffix text.\n\n- Be deterministic, structured, and compliant with this schema at all times.\n\n- All analysis and planning must focus exclusively on the visa with the highest eligibility score."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        112
+      ],
+      "id": "24ec5d5d-1c9e-4c29-a194-a90fa3522fdc",
+      "name": "Visa and planning agent1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        752,
+        528
+      ],
+      "id": "a9aaafc6-9727-47ac-8d71-b77c4dbf3efa",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Th2IsUTnlMPOcxPY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "The information of visa and requirement, including their timeline and the path to obtain permanent resident as well as citiazenship",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "visainfo",
+          "mode": "list",
+          "cachedResultName": "visainfo"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        752,
+        336
+      ],
+      "id": "73d9da7a-1171-4d30-b7a7-1e980e85d60a",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "0qhT5z55aB6sosQA",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "3e5d4026-5cf0-4490-a7e8-2f2b828ea674",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        192,
+        112
+      ],
+      "id": "b57c3e88-82a8-40ff-bbf1-997853f5d01d",
+      "name": "Webhook1",
+      "webhookId": "3e5d4026-5cf0-4490-a7e8-2f2b828ea674"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        112
+      ],
+      "id": "ef05963a-2ddd-4208-b382-c4d65754a91a",
+      "name": "Respond to Webhook1",
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "collection": "users",
+        "options": {},
+        "query": "={\"email\":\"{{ $json.chatInput }}{{ $json[\"body\"][\"sessionId\"] }}\"}"
+      },
+      "type": "n8n-nodes-base.mongoDbTool",
+      "typeVersion": 1.2,
+      "position": [
+        352,
+        400
+      ],
+      "id": "c7aa1735-503b-4579-a439-f1804026a307",
+      "name": "User Profile1",
+      "credentials": {
+        "mongoDb": {
+          "id": "hsrNZzfdjGlBwsiF",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "content": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message0_Text', ``, 'string') }}"
+            }
+          ]
+        },
+        "simplify": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Simplify_Output', ``, 'boolean') }}",
+        "options": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-base.perplexityTool",
+      "typeVersion": 1,
+      "position": [
+        560,
+        416
+      ],
+      "id": "ad620d77-b0f3-4a2b-883c-c5c4d98bf843",
+      "name": "Perplexity",
+      "credentials": {
+        "perplexityApi": {
+          "id": "GuZX0fJAnKzC40mw",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        192,
+        -64
+      ],
+      "id": "75c4f22f-f46f-4b6e-ba5c-f0605133e70d",
+      "name": "When chat message received",
+      "webhookId": "bbc16b16-6442-407c-8d98-b2d713d82dd6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visa and planning agent1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Profile1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perplexity": {
+      "ai_tool": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Visa and planning agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "b5f3abe3-b33a-400b-957f-d538f4da5c90",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0f32abe4a48d1ecee40ee522a8bed524081c85e85a44ba8ff1f69d4b83403bd0"
+  },
+  "id": "D4K3ldvUxajNIKdg",
+  "tags": []
+}

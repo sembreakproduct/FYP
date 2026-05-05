@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+motor
+pydantic
+pydantic[email]
+passlib[bcrypt]
+itsdangerous
+python-multipart
+python-dotenv
+httpx
+
+# PDF Copilot feature
+pypdf>=4.3.0
+pdfplumber>=0.11.4
+openai>=1.40.0

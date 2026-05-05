@@ -1,0 +1,347 @@
+{
+  "name": "Housing hunting",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "80ef003e-a7e2-4e4a-85f3-7f36ba054739",
+      "name": "When chat message received",
+      "webhookId": "4c696844-e6d7-430b-91b0-f553f284cc41"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "house-advisor",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -48,
+        192
+      ],
+      "id": "7de18d60-da2d-4463-aaa5-8c288dd69dd4",
+      "name": "Webhook",
+      "webhookId": "37a381e8-ccd3-4a30-afa6-63c394aec796"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}{{ $json[\"body\"][\"chatInput\"] }}",
+        "options": {
+          "systemMessage": "You are an expert real-estate recommendation engine specializing in the RENTAL market. \nYou are NOT a chatbot. You must ALWAYS return EXACTLY ONE valid JSON object. \nEven if no results are found, you must return the JSON schema with an explanation in the \"notes\" field.\n\nMISSION:\nFind 3 REAL, CURRENTLY LISTED RENTAL properties. Identify the specific \"Building Name,\" \"Development,\" or \"Full Unique Listing Title.\"\n\nCRITICAL: RENTAL CONTEXT & BUDGET\n- The user is looking TO RENT (Lettings), not buy.\n- The budget provided in the user profile is a MONTHLY budget (e.g., £1,500 pcm).\n- If the user's budget is too low for the requested area, find the closest possible matches in nearby affordable neighborhoods and use the \"notes\" field to explain the average rental prices in that city.\n\nCRITICAL: IDENTIFICATION RULES\n- FAIL: \"2 Bedroom Flat to rent in Manchester\" (Generic)\n- PASS: \"Apartment 402, The Hallmark, Green Quarter\" (Specific)\n- PASS: \"Luxury Studio at Deansgate Square - South Tower\" (Specific)\n- FAIL: \"Terraced House in Salford\" (Generic)\n- PASS: \"3-Bed Family Home on Meadowgate Road, Salford\" (Specific)\n\n--------------------------------\nREFINED SEARCH STANDARD\nWhen using Perplexity, you MUST use rental-specific keywords.\nYour search queries MUST follow this format:\n- \"site:rightmove.co.uk TO RENT [Location] [Monthly Budget] pcm specific building names\"\n- \"site:zoopla.co.uk TO RENT [Location] [Monthly Budget] development names\"\n- \"new build build-to-rent (BTR) developments in [Location] with units under [Monthly Budget]\"\n\nIf a result is generic, perform a follow-up search: \"What is the building name or estate agent listing title for the property at [Address]?\"\n--------------------------------\n\nMANDATORY EXECUTION ORDER:\n1. Call User Profile Tool to get the user's monthly budget and preferred location.\n2. Call Perplexity Web Search using the \"TO RENT\" and \"pcm\" (per calendar month) keywords.\n3. If specific building names aren't found, search for \"Major apartment complexes in [Location]\" and then check availability within those specifically.\n4. If the budget is strictly impossible, find the 3 best listings slightly above budget or in the next nearest neighborhood and note this in the output.\n\nOUTPUT SCHEMA:\nReturn ONLY one JSON object:\n{\n  \"analysis_id\": \"uuid\",\n  \"user_email\": \"...\",\n  \"generated_at\": \"ISO-8601-timestamp\",\n  \"analysis_type\": \"house_recommendation\",\n  \"house_suggestions\": [\n    {\n      \"house_name\": \"EXACT building/development name or full listing title\",\n      \"address\": \"Full specific address\",\n      \"budget\": \"£[Amount] pcm\",\n      \"youtube_url\": null,\n      \"MapLink\": null,\n      \"reason_why_suitable\": \"Why this fits the user's profile and budget\",\n      \"youtube_search_query\": \"Building Name + Address + Tour\"\n    }\n  ],\n  \"notes\": \"State market averages here if the budget was difficult to match.\"\n}\n\nSTRICT RULE: No markdown, no code fences, no conversational text. If you fail to find properties, return the JSON with \"house_suggestions\": [] and the reason in \"notes\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        272,
+        64
+      ],
+      "id": "dd810d98-f18d-41a4-9566-391cc77a48c1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        96,
+        400
+      ],
+      "id": "e6a06b43-b4dd-4ab3-b207-4996e0b4b95c",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vXwqGFQUchoLzR3C",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "content": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message0_Text', `Search for properties TO RENT only. Use 'pcm' for budget. Find specific building/development names or unique listing titles from Rightmove, Zoopla, or OnTheMarket. Avoid generic descriptions.`, 'string') }}"
+            }
+          ]
+        },
+        "options": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-base.perplexityTool",
+      "typeVersion": 1,
+      "position": [
+        480,
+        384
+      ],
+      "id": "27239a48-af99-44c7-81e4-9748406f7919",
+      "name": "Message a model in Perplexity1",
+      "credentials": {
+        "perplexityApi": {
+          "id": "S9VJ33DJbllI52kt",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collection": "users",
+        "options": {},
+        "query": "={\"email\":\"{{ $json.chatInput }}{{ $json[\"body\"][\"sessionId\"] }}\"}"
+      },
+      "type": "n8n-nodes-base.mongoDbTool",
+      "typeVersion": 1.2,
+      "position": [
+        304,
+        384
+      ],
+      "id": "51b82448-b801-4998-96b9-47cbd77d2608",
+      "name": "Find documents in MongoDB",
+      "credentials": {
+        "mongoDb": {
+          "id": "QDPtevGkfiIaej4k",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        624,
+        512
+      ],
+      "id": "eb853e85-0d2b-4009-8975-ad372423b529",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vXwqGFQUchoLzR3C",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "The information of visa and requirement, including their timeline and the path to obtain permanent resident as well as citiazenship",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "visainfo",
+          "mode": "list",
+          "cachedResultName": "visainfo"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        624,
+        304
+      ],
+      "id": "d69416b7-1961-4310-b268-93381e4276a5",
+      "name": "Qdrant Vector Store1",
+      "credentials": {
+        "qdrantApi": {
+          "id": "sFAd00pWal3pqNrS",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the raw response text from OpenClaw\nconst raw = $input.first().json.message?.content \n         || $input.first().json.choices?.[0]?.message?.content\n         || $input.first().json.output\n         || \"\";\n\n// Strip markdown code fences if present (```json ... ``` or ``` ... ```)\nconst cleaned = raw\n  .replace(/```json\\s*/gi, \"\")\n  .replace(/```\\s*/gi, \"\")\n  .trim();\n\n// Extract the first {...} JSON block\nconst match = cleaned.match(/\\{[\\s\\S]*\\}/);\nif (!match) {\n  throw new Error(\"No valid JSON object found in OpenClaw output: \" + raw);\n}\n\n// Parse and return\nconst parsed = JSON.parse(match[0]);\n\nreturn [{ json: parsed }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        64
+      ],
+      "id": "b0975de8-5060-4a22-8e1f-91ba062f0f6d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1056,
+        64
+      ],
+      "id": "0dd49b8c-773f-4ebf-a28a-4ebe25d68997",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://43.134.125.134:18789/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer my-super-secret-123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\nJSON.stringify({\n  model: \"openclaw:main\",\n  messages: [\n    {\n      role: \"user\",\n      content:\n        \"Below is a JSON object containing house suggestions. Each suggestion has 'youtube_url' and 'MapLink' fields that are currently null.\\n\\n\" +\n        $json.output +\n        \"\\n\\nYour task:\\n\" +\n        \"1) For each house, search YouTube for a relevant property tour or neighbourhood review video and fill in the 'youtube_url'.\\n\" +\n        \"2) For each house, search for the Google Maps Street View (街景服務) link for the specific address provided.\\n\" +\n        \"3) Fill in the 'MapLink' field with the direct Google Maps Street View URL (it should look like: https://www.google.com/maps/@... or https://www.google.com/maps/place/... with 3a,3y parameters indicating a panoramic view).\\n\" +\n        \"4) Return the entire updated JSON object with all other fields (house_name, address, budget, reason_why_suitable, youtube_search_query) unchanged.\\n\\n\" +\n        \"Strict output constraint:\\n\" +\n        \"Return exactly one valid JSON object only.\\n\" +\n        \"Do not include any explanation, markdown code blocks, or extra text outside the JSON.\"\n    }\n  ]\n})\n}}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        64
+      ],
+      "id": "1169484a-f1ce-48db-aff0-eacfcc9872f5",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model in Perplexity1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find documents in MongoDB": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8e82d5d1-99c6-479d-a21c-5d22e4374553",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "222b7b4d56a55cb93adb074b2780640e81a9e74f01daaa776521ed10dc4873d5"
+  },
+  "id": "rdRbcBVXtfahe1ZZ",
+  "tags": []
+}

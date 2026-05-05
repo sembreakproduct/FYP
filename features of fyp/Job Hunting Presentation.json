@@ -1,0 +1,272 @@
+{
+  "name": "Job Hunting Presentation",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "file",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        704,
+        -320
+      ],
+      "id": "408c9651-e559-46e9-be4f-ff90434d196d",
+      "name": "Extract Base1"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "path": "={{ $json.filePath }}"
+      },
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -320
+      ],
+      "id": "77c02ade-50b3-46e1-8b13-52c3c9080145",
+      "name": "Download a file",
+      "credentials": {
+        "dropboxApi": {
+          "id": "socqEIMA4kLXBjNV",
+          "name": "Dropbox account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = ($json.choices?.[0]?.message?.content || \"\").trim();\n\nif (!text) {\n  throw new Error(\"GLM-5 returned empty content.\");\n}\n\nconst match = text.match(/^\\/[^\\s\"'`]+\\.pptx$/i) || text.match(/\\/[^\\s\"'`]+\\.pptx\\b/i);\n\nif (!match) {\n  throw new Error(\"Could not find PPTX Dropbox path in GLM-5 response:\\n\" + text);\n}\n\nreturn [\n  {\n    json: {\n      filePath: match[0]\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        -320
+      ],
+      "id": "1e16cf07-fbd4-4245-93f9-8d99ce8f8d5d",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "submit-resume",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        512,
+        -320
+      ],
+      "id": "7f19be10-ad99-4f52-9134-54d3c5217018",
+      "name": "Webhook1",
+      "webhookId": "ac24b761-b29b-4a0f-a2e8-342940e019a7"
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2000,
+        -320
+      ],
+      "id": "f5ce19d7-7d84-4237-a9a7-3612e66b016a",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "operation": "delete",
+        "path": "={{ $json.filePath }}"
+      },
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [
+        2208,
+        -320
+      ],
+      "id": "6ea6c70b-2407-45fb-bd26-1c2b6e131c0b",
+      "name": "Delete a folder1",
+      "credentials": {
+        "dropboxApi": {
+          "id": "socqEIMA4kLXBjNV",
+          "name": "Dropbox account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://43.134.125.134:18789/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer my-super-secret-123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\nJSON.stringify({\n  model: \"glm-5\",\n  messages: [\n    {\n      role: \"user\",\n      content:\n        \"You will receive structured job recommendation data.\\n\\n\" +\n        \"Candidate name: \" + ($json.candidate_name || \"Candidate\") + \"\\n\\n\" +\n        \"Candidate summary:\\n\" + ($json.candidate_summary || \"\") + \"\\n\\n\" +\n        \"Recommended jobs JSON:\\n\" +\n        JSON.stringify($json.recommended_jobs, null, 2) +\n        \"\\n\\n\" +\n        \"Your task is ONLY to do the following:\\n\" +\n        \"1. Create a PowerPoint presentation, file name should include candidate name.\\n\" +\n        \"2. Include a title slide.\\n\" +\n        \"3. Include one slide for each recommended job.\\n\" +\n        \"4. Each job slide must contain: job title, employer, location, short summary, reasons for fit, and application link.\\n\" +\n        \"5. Upload the generated PowerPoint to Dropbox in file path: /Apps/giveN8N\\n\" +\n        \"6. Return exactly one line containing only the Dropbox file path of the PowerPoint.\\n\\n\" +\n        \"Do not search the web.\\n\" +\n        \"Do not modify the job list.\\n\" +\n        \"Do not return JSON.\\n\" +\n        \"Do not return markdown.\\n\" +\n        \"Do not return explanations.\\n\" +\n        \"Return only something like: /Apps/giveN8N/job_recommendation_report.pptx\"\n    }\n  ]\n})\n}}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        -320
+      ],
+      "id": "631c8083-5b9c-428b-befa-d141ce9e4c2b",
+      "name": "HTTP Request - GLM for OpenClaw1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://43.134.125.134:18789/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer my-super-secret-123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\nJSON.stringify({\n  model: \"deepseek-chat\",\n  messages: [\n    {\n      role: \"user\",\n      content:\n        \"Below is the extracted text from a user's resume:\\n\\n\" +\n        ($json.text || \"\") +\n        \"\\n\\n\" +\n        \"Your task is to do ONLY the following:\\n\" +\n        \"1. Analyze the candidate's background.\\n\" +\n        \"2. Search the web for suitable jobs in the United Kingdom.\\n\" +\n        \"3. Select the best 3 jobs.\\n\" +\n        \"4. Return the result as strict JSON only.\\n\\n\" +\n        \"For each job include:\\n\" +\n        \"- job_title\\n\" +\n        \"- employer\\n\" +\n        \"- location\\n\" +\n        \"- application_link\\n\" +\n        \"- short_summary\\n\" +\n        \"- reasons_for_fit (3 to 5 points)\\n\\n\" +\n        \"Return strictly valid JSON in this format:\\n\" +\n        \"{\\n\" +\n        '  \"candidate_name\": \"optional\",\\n' +\n        '  \"candidate_summary\": \"short summary\",\\n' +\n        '  \"recommended_jobs\": [\\n' +\n        \"    {\\n\" +\n        '      \"job_title\": \"...\",\\n' +\n        '      \"employer\": \"...\",\\n' +\n        '      \"location\": \"...\",\\n' +\n        '      \"application_link\": \"...\",\\n' +\n        '      \"short_summary\": \"...\",\\n' +\n        '      \"reasons_for_fit\": [\"...\", \"...\", \"...\"]\\n' +\n        \"    }\\n\" +\n        \"  ]\\n\" +\n        \"}\\n\\n\" +\n        \"Do not create slides.\\n\" +\n        \"Do not upload files.\\n\" +\n        \"Do not return markdown.\\n\" +\n        \"Do not return explanations outside JSON.\"\n    }\n  ]\n})\n}}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        928,
+        -320
+      ],
+      "id": "418c4327-14a4-4cf6-a331-1c49811357b4",
+      "name": "DeepSeek for OpenClaw- Job Research1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.choices?.[0]?.message?.content || \"\";\n\nfunction extractJson(text) {\n  // 1) direct parse\n  try {\n    return JSON.parse(text);\n  } catch (_) {}\n\n  // 2) fenced ```json ... ```\n  const fenced = text.match(/```json\\s*([\\s\\S]*?)\\s*```/i) || text.match(/```\\s*([\\s\\S]*?)\\s*```/i);\n  if (fenced) {\n    try {\n      return JSON.parse(fenced[1]);\n    } catch (_) {}\n  }\n\n  // 3) fallback: from first { to last }\n  const firstBrace = text.indexOf(\"{\");\n  const lastBrace = text.lastIndexOf(\"}\");\n  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {\n    const candidate = text.slice(firstBrace, lastBrace + 1);\n    try {\n      return JSON.parse(candidate);\n    } catch (_) {}\n  }\n\n  throw new Error(\"Could not extract valid JSON from DeepSeek response.\\n\\nRaw output:\\n\" + text);\n}\n\nconst parsed = extractJson(raw);\n\nif (!parsed.recommended_jobs || !Array.isArray(parsed.recommended_jobs)) {\n  throw new Error(\"DeepSeek JSON missing recommended_jobs.\\n\\nParsed output:\\n\" + JSON.stringify(parsed, null, 2));\n}\n\nreturn [\n  {\n    json: {\n      candidate_name: parsed.candidate_name || \"\",\n      candidate_summary: parsed.candidate_summary || \"\",\n      recommended_jobs: parsed.recommended_jobs,\n      deepseek_raw: raw\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        -320
+      ],
+      "id": "9f16db98-554e-492c-985b-9fee92e9f45d",
+      "name": "Code in JavaScript3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Base1": {
+      "main": [
+        [
+          {
+            "node": "DeepSeek for OpenClaw- Job Research1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download a file": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Download a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Extract Base1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook1": {
+      "main": [
+        []
+      ]
+    },
+    "HTTP Request - GLM for OpenClaw1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek for OpenClaw- Job Research1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - GLM for OpenClaw1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9fec7c79-a7df-4334-a7c0-571416f4eac6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0f32abe4a48d1ecee40ee522a8bed524081c85e85a44ba8ff1f69d4b83403bd0"
+  },
+  "id": "ZjEJgdiaxfhsw2dQ",
+  "tags": []
+}
